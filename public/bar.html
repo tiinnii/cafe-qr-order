@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="sq">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -88,7 +88,7 @@
       margin-bottom: 16px;
     }
     h1 { margin: 0; font-size: 24px; }
-    .top-actions { display: flex; gap: 10px; align-items: center; }
+    .top-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .status-pill {
       padding: 6px 12px;
       border-radius: 999px;
@@ -98,7 +98,7 @@
       color: #6ee7b7;
     }
     .status-pill.offline { background: #7f1d1d; color: #fca5a5; }
-    .lock-btn {
+    .sound-btn, .lock-btn {
       background: #334155;
       color: #e2e8f0;
       border: 1px solid #475569;
@@ -149,7 +149,7 @@
       border: 1px solid #334155;
       border-radius: 12px;
       padding: 8px 14px;
-      min-width: 145px;
+      min-width: 155px;
     }
     .stat-label {
       font-size: 11px;
@@ -217,6 +217,7 @@
       border-radius: 8px;
       font-size: 12px;
       font-weight: 800;
+      text-transform: uppercase;
     }
     .badge.new { background: var(--new-badge); color: #111827; }
     .badge.done { background: var(--done-badge); color: #052e16; }
@@ -272,53 +273,54 @@
 <body>
   <div class="pin-overlay" id="pin-overlay">
     <form class="pin-box" id="pin-form">
-      <h2>Staff Access</h2>
-      <p>Enter the bartender PIN to view and manage live orders.</p>
+      <h2>Qasja e Stafit</h2>
+      <p>Shkruaj PIN-in e barit për të parë dhe menaxhuar porositë live.</p>
       <input type="password" inputmode="numeric" maxlength="12" class="pin-input" id="pin-input" placeholder="••••" required />
-      <button type="submit" class="pin-submit">Unlock Bar Dashboard</button>
+      <button type="submit" class="pin-submit">Hap Panelin e Barit</button>
       <div class="pin-err" id="pin-err"></div>
     </form>
   </div>
 
   <div class="top-bar">
-    <h1>Bar Orders</h1>
+    <h1>Porositë e Barit</h1>
     <div class="top-actions">
-      <div class="status-pill" id="conn-status">Connecting...</div>
-      <button type="button" class="lock-btn" id="lock-btn">Lock</button>
+      <div class="status-pill" id="conn-status">Duke u lidhur...</div>
+      <button type="button" class="sound-btn" id="sound-btn" onclick="testAndEnableSound()">🔔 Testo Zërin</button>
+      <button type="button" class="lock-btn" id="lock-btn">Kyç</button>
     </div>
   </div>
 
   <div class="shift-panel">
     <div>
-      <div class="stat-label" style="margin-bottom:6px;">Active Shift</div>
+      <div class="stat-label" style="margin-bottom:6px;">Turni Aktiv</div>
       <div class="shift-buttons">
-        <button class="shift-btn" id="btn-shift-1" onclick="selectShift('1')">1st Shift</button>
-        <button class="shift-btn" id="btn-shift-2" onclick="selectShift('2')">2nd Shift</button>
+        <button class="shift-btn" id="btn-shift-1" onclick="selectShift('1')">Turni 1</button>
+        <button class="shift-btn" id="btn-shift-2" onclick="selectShift('2')">Turni 2</button>
       </div>
     </div>
 
     <div class="totals-group">
       <div class="stat-box">
-        <div class="stat-label" id="active-shift-label">1st Shift Total</div>
-        <div class="stat-value" id="shift-total">0.00</div>
-        <div class="stat-sub" id="shift-count">0 orders</div>
+        <div class="stat-label" id="active-shift-label">Totali Turni 1</div>
+        <div class="stat-value" id="shift-total">0 den</div>
+        <div class="stat-sub" id="shift-count">0 porosi</div>
       </div>
 
       <div class="stat-box">
-        <div class="stat-label">Whole Day Total</div>
-        <div class="stat-value" id="day-total">0.00</div>
-        <div class="stat-sub" id="day-count">0 orders</div>
+        <div class="stat-label">Totali i Ditës</div>
+        <div class="stat-value" id="day-total">0 den</div>
+        <div class="stat-sub" id="day-count">0 porosi</div>
       </div>
 
       <div style="display:flex; flex-direction:column; gap:6px;">
-        <button class="reset-btn" id="reset-shift-btn" onclick="resetCurrentShift()">Reset 1st Shift</button>
-        <button class="reset-btn" onclick="resetAllDay()">Reset Whole Day</button>
+        <button class="reset-btn" id="reset-shift-btn" onclick="resetCurrentShift()">Reseto Turnin 1</button>
+        <button class="reset-btn" onclick="resetAllDay()">Reseto Gjithë Ditën</button>
       </div>
     </div>
   </div>
 
   <div class="grid" id="orders-grid"></div>
-  <div class="empty" id="empty-msg" style="display:none;">No orders yet. Waiting for table scans...</div>
+  <div class="empty" id="empty-msg" style="display:none;">Nuk ka porosi ende. Duke pritur porositë nga tavolinat...</div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script>
@@ -329,9 +331,66 @@
       resetTimes: { "1": null, "2": null },
       allDayResetAt: null
     };
+    let audioCtx = null;
 
-    const formatMoney = (minor) => (minor / 100).toFixed(2);
+    const getOrderId = (o) => Number(o.id ?? o.orderId);
+    const getTableNum = (o) => o.table ?? o.tableNumber ?? "—";
+    const getStatus = (o) => String(o.status || "new").toLowerCase();
+    const getLineMinor = (item) => {
+      if (typeof item.lineMinor === "number") return item.lineMinor;
+      const qty = Number(item.qty || 1);
+      const unitMinor = typeof item.priceMinor === "number"
+        ? item.priceMinor
+        : Math.round((Number(item.price ?? item.priceDen ?? 0)) * 100);
+      return unitMinor * qty;
+    };
+    const getOrderTotalMinor = (order) => {
+      if (typeof order.totalMinor === "number") return order.totalMinor;
+      return (order.items || []).reduce((sum, i) => sum + getLineMinor(i), 0);
+    };
+
+    const formatDenFromMinor = (minor) => `${Math.round((Number(minor) || 0) / 100)} den`;
     const formatTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+    function ensureAudioContext() {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playChime() {
+      try {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const playTone = (freq, startOffset, duration) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now + startOffset);
+          gain.gain.setValueAtTime(0.001, now + startOffset);
+          gain.gain.exponentialRampToValueAtTime(0.22, now + startOffset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + startOffset);
+          osc.stop(now + startOffset + duration + 0.02);
+        };
+
+        playTone(880, 0, 0.22);
+        playTone(1174.66, 0.16, 0.28);
+      } catch (e) {}
+    }
+
+    function testAndEnableSound() {
+      ensureAudioContext();
+      playChime();
+    }
 
     function authHeaders(extra = {}) {
       return { ...extra, "x-bar-pin": staffPin };
@@ -353,7 +412,7 @@
       ]);
 
       if (ordersRes.status === 401 || stateRes.status === 401) {
-        lockScreen("Session locked. Please enter PIN.");
+        lockScreen("Sesioni u kyç. Shkruaj PIN-in.");
         return false;
       }
 
@@ -366,6 +425,7 @@
 
     document.getElementById("pin-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      ensureAudioContext();
       const entered = document.getElementById("pin-input").value.trim();
       const errEl = document.getElementById("pin-err");
       errEl.textContent = "";
@@ -377,41 +437,26 @@
       });
 
       if (!res.ok) {
-        errEl.textContent = "Incorrect PIN. Try again.";
+        errEl.textContent = "PIN i pasaktë. Provo përsëri.";
         return;
       }
 
       staffPin = entered;
       sessionStorage.setItem("barPin", staffPin);
+      playChime();
       await loadDashboardData();
     });
 
     document.getElementById("lock-btn").addEventListener("click", () => lockScreen());
 
-    function playChime() {
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(880, ctx.currentTime);
-        gain.gain.setValueAtTime(0.15, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.35);
-      } catch (e) {}
-    }
-
     function updateTotals() {
       const shift = barState.activeShift || "1";
-      const shiftName = shift === "1" ? "1st Shift" : "2nd Shift";
+      const shiftName = shift === "1" ? "Turni 1" : "Turni 2";
 
       document.getElementById("btn-shift-1").classList.toggle("active", shift === "1");
       document.getElementById("btn-shift-2").classList.toggle("active", shift === "2");
-      document.getElementById("active-shift-label").textContent = `${shiftName} Total`;
-      document.getElementById("reset-shift-btn").textContent = `Reset ${shiftName}`;
+      document.getElementById("active-shift-label").textContent = `Totali ${shiftName}`;
+      document.getElementById("reset-shift-btn").textContent = `Reseto ${shiftName}`;
 
       const shiftResetIso = barState.resetTimes ? barState.resetTimes[shift] : null;
       const shiftResetMs = shiftResetIso ? new Date(shiftResetIso).getTime() : 0;
@@ -422,26 +467,26 @@
         const createdMs = new Date(o.createdAt).getTime();
         return oShift === shift && createdMs >= shiftResetMs;
       });
-      const shiftSum = shiftOrders.reduce((acc, o) => acc + (Number(o.totalMinor) || 0), 0);
+      const shiftSum = shiftOrders.reduce((acc, o) => acc + getOrderTotalMinor(o), 0);
 
       const dayOrders = orders.filter((o) => {
         const createdMs = new Date(o.createdAt).getTime();
         return createdMs >= dayResetMs;
       });
-      const daySum = dayOrders.reduce((acc, o) => acc + (Number(o.totalMinor) || 0), 0);
+      const daySum = dayOrders.reduce((acc, o) => acc + getOrderTotalMinor(o), 0);
 
-      document.getElementById("shift-total").textContent = formatMoney(shiftSum);
-      document.getElementById("shift-count").textContent = `${shiftOrders.length} order${shiftOrders.length === 1 ? "" : "s"}`;
+      document.getElementById("shift-total").textContent = formatDenFromMinor(shiftSum);
+      document.getElementById("shift-count").textContent = `${shiftOrders.length} ${shiftOrders.length === 1 ? "porosi" : "porosi"}`;
 
-      document.getElementById("day-total").textContent = formatMoney(daySum);
-      document.getElementById("day-count").textContent = `${dayOrders.length} order${dayOrders.length === 1 ? "" : "s"}`;
+      document.getElementById("day-total").textContent = formatDenFromMinor(daySum);
+      document.getElementById("day-count").textContent = `${dayOrders.length} ${dayOrders.length === 1 ? "porosi" : "porosi"}`;
     }
 
     async function selectShift(shiftNum) {
-      const res = await fetch("/api/bar-state", {
+      const res = await fetch("/api/bar-state/shift", {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ activeShift: shiftNum })
+        body: JSON.stringify({ shift: shiftNum })
       });
       if (res.status === 401) return lockScreen();
       barState = await res.json();
@@ -450,13 +495,13 @@
 
     async function resetCurrentShift() {
       const shift = barState.activeShift || "1";
-      const label = shift === "1" ? "1st Shift" : "2nd Shift";
-      if (!confirm(`Reset ${label} total back to 0.00?`)) return;
+      const label = shift === "1" ? "Turnin 1" : "Turnin 2";
+      if (!confirm(`Të resetohet totali për ${label}?`)) return;
 
-      const res = await fetch("/api/bar-state", {
+      const res = await fetch("/api/bar-state/reset-shift", {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ resetShift: shift })
+        body: JSON.stringify({ shift })
       });
       if (res.status === 401) return lockScreen();
       barState = await res.json();
@@ -464,12 +509,12 @@
     }
 
     async function resetAllDay() {
-      if (!confirm("Reset the Whole Day total back to 0.00?")) return;
+      if (!confirm("Të resetohet totali i gjithë ditës?")) return;
 
-      const res = await fetch("/api/bar-state", {
+      const res = await fetch("/api/bar-state/reset-day", {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ resetAllDay: true })
+        body: JSON.stringify({})
       });
       if (res.status === 401) return lockScreen();
       barState = await res.json();
@@ -489,37 +534,44 @@
       empty.style.display = "none";
 
       const sorted = [...orders].sort((a, b) => {
-        if (a.status === b.status) return b.orderId - a.orderId;
-        return a.status === "NEW" ? -1 : 1;
+        const stA = getStatus(a);
+        const stB = getStatus(b);
+        if (stA === stB) return getOrderId(b) - getOrderId(a);
+        return stA === "new" ? -1 : 1;
       });
 
       sorted.forEach((order) => {
-        const isNew = order.status === "NEW";
-        const shiftLabel = String(order.shift || "1") === "2" ? "Shift 2" : "Shift 1";
+        const st = getStatus(order);
+        const isNew = st === "new";
+        const oid = getOrderId(order);
+        const tableNum = getTableNum(order);
+        const totalMinor = getOrderTotalMinor(order);
+        const shiftLabel = String(order.shift || "1") === "2" ? "Turni 2" : "Turni 1";
+
         const card = document.createElement("div");
         card.className = `order-card ${isNew ? "new" : "done"}`;
         card.innerHTML = `
           <div>
             <div class="card-head">
-              <div class="table-tag">Table ${order.tableNumber}</div>
+              <div class="table-tag">Tavolina ${tableNum}</div>
               <div class="badges">
                 <span class="shift-tag">${shiftLabel}</span>
-                <span class="badge ${isNew ? "new" : "done"}">${order.status}</span>
+                <span class="badge ${isNew ? "new" : "done"}">${isNew ? "E re" : "Përfunduar"}</span>
               </div>
             </div>
-            <div class="meta">Order #${order.orderId} • ${formatTime(order.createdAt)}</div>
+            <div class="meta">Porosia #${oid} • ${formatTime(order.createdAt)}</div>
             <ul>
-              ${order.items.map(i => `<li><span>${i.qty}× ${i.name}</span><span>${formatMoney(i.lineMinor)}</span></li>`).join("")}
+              ${(order.items || []).map(i => `<li><span>${i.qty}× ${i.name}</span><span>${formatDenFromMinor(getLineMinor(i))}</span></li>`).join("")}
             </ul>
           </div>
           <div>
-            <div class="total"><span>Total</span><span>${formatMoney(order.totalMinor)}</span></div>
+            <div class="total"><span>Totali</span><span>${formatDenFromMinor(totalMinor)}</span></div>
             <div class="card-actions">
               <button class="action-btn ${isNew ? "btn-done" : "btn-reopen"}"
-                      onclick="toggleStatus(${order.orderId}, '${isNew ? "DONE" : "NEW"}')">
-                ${isNew ? "Mark Done" : "Reopen Order"}
+                      onclick="toggleStatus(${oid}, '${isNew ? "done" : "new"}')">
+                ${isNew ? "Përfundo porosinë" : "Rihap porosinë"}
               </button>
-              <button class="btn-delete" onclick="deleteOrder(${order.orderId})">Delete</button>
+              <button class="btn-delete" onclick="deleteOrder(${oid})">Fshij</button>
             </div>
           </div>
         `;
@@ -527,58 +579,84 @@
       });
     }
 
-    async function toggleStatus(orderId, status) {
-      const res = await fetch(`/api/orders/${orderId}`, {
+    async function toggleStatus(orderId, nextStatus) {
+      const res = await fetch(`/api/orders/${orderId}/status`, {
         method: "PATCH",
         headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ status })
+        body: JSON.stringify({ status: nextStatus })
       });
       if (res.status === 401) return lockScreen();
+      if (res.ok) {
+        const updated = await res.json();
+        const idx = orders.findIndex((o) => getOrderId(o) === getOrderId(updated));
+        if (idx !== -1) orders[idx] = updated;
+        render();
+      }
     }
 
     async function deleteOrder(orderId) {
-      if (!confirm(`Delete Order #${orderId}?`)) return;
+      if (!confirm(`Të fshihet Porosia #${orderId}?`)) return;
       const res = await fetch(`/api/orders/${orderId}`, {
         method: "DELETE",
         headers: authHeaders()
       });
       if (res.status === 401) return lockScreen();
+      if (res.ok) {
+        orders = orders.filter((o) => getOrderId(o) !== Number(orderId));
+        render();
+      }
     }
 
     const socket = io();
     const statusEl = document.getElementById("conn-status");
 
     socket.on("connect", () => {
-      statusEl.textContent = "Live Connected";
+      statusEl.textContent = "Live Lidhur";
       statusEl.classList.remove("offline");
+      if (staffPin) {
+        loadDashboardData();
+      }
     });
 
     socket.on("disconnect", () => {
-      statusEl.textContent = "Disconnected";
+      statusEl.textContent = "Pa lidhje";
       statusEl.classList.add("offline");
     });
 
-    socket.on("new_order", (order) => {
+    socket.on("init:state", (payload) => {
+      if (!staffPin || !payload) return;
+      if (Array.isArray(payload.orders)) orders = payload.orders;
+      if (payload.barState) barState = payload.barState;
+      render();
+    });
+
+    socket.on("order:created", (order) => {
       if (!staffPin) return;
-      orders.unshift(order);
+      const oid = getOrderId(order);
+      if (!orders.some((o) => getOrderId(o) === oid)) {
+        orders.unshift(order);
+      }
       playChime();
       render();
     });
 
-    socket.on("order_updated", (updated) => {
+    socket.on("order:updated", (updated) => {
       if (!staffPin) return;
-      const idx = orders.findIndex((o) => o.orderId === updated.orderId);
+      const idx = orders.findIndex((o) => getOrderId(o) === getOrderId(updated));
       if (idx !== -1) orders[idx] = updated;
+      else orders.unshift(updated);
       render();
     });
 
-    socket.on("order_deleted", ({ orderId }) => {
+    socket.on("order_deleted", () => {});
+    socket.on("order:deleted", ({ id, orderId }) => {
       if (!staffPin) return;
-      orders = orders.filter((o) => Number(o.orderId) !== Number(orderId));
+      const targetId = Number(id ?? orderId);
+      orders = orders.filter((o) => getOrderId(o) !== targetId);
       render();
     });
 
-    socket.on("bar_state_updated", (nextState) => {
+    socket.on("bar-state:updated", (nextState) => {
       if (!staffPin) return;
       barState = nextState;
       updateTotals();
