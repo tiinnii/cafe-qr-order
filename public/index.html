@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="sq">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cafe Lounge Menu</title>
+  <title>Menuja e Pijeve — Cafe Lounge</title>
   <style>
     :root {
       --bg-deep: #120d0a;
@@ -34,7 +34,6 @@
       padding-bottom: 165px;
     }
 
-    /* Fancy Lounge Header */
     header {
       position: relative;
       background: linear-gradient(155deg, rgba(43, 27, 19, 0.96), rgba(22, 15, 11, 0.98));
@@ -87,7 +86,6 @@
       line-height: 1.4;
     }
 
-    /* Category Filter Pills */
     .filters {
       display: flex;
       gap: 8px;
@@ -115,7 +113,6 @@
       box-shadow: 0 4px 14px rgba(232, 168, 73, 0.3);
     }
 
-    /* Drink Cards */
     #menu-list {
       margin-top: 10px;
       display: flex;
@@ -150,6 +147,14 @@
       flex-shrink: 0;
       border: 1px solid rgba(255, 255, 255, 0.08);
       background: #1b120d;
+      display: grid;
+      place-items: center;
+    }
+    .drink-art img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
     .drink-art svg {
       width: 100%;
@@ -209,7 +214,6 @@
       font-size: 15px;
     }
 
-    /* Sticky Bottom Order Dock */
     .summary-dock {
       position: fixed;
       left: 0;
@@ -305,7 +309,6 @@
       min-height: 16px;
     }
 
-    /* Confirmation Pop-up Modal */
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -387,18 +390,13 @@
       <div class="header-top">
         <div>
           <div class="brand-eyebrow">Lounge &amp; Espresso Bar</div>
-          <h1>Cafe Menu</h1>
+          <h1>Menuja e Pijeve</h1>
         </div>
-        <span class="table-pill" id="table-heading">Table —</span>
+        <span class="table-pill" id="table-heading">Tavolina —</span>
       </div>
-      <p>Tap your favorite drinks to add them and send straight to the bar.</p>
+      <p id="category-subtitle">Prek çdo produkt për ta parë nga afër dhe dërgo porosinë në bar.</p>
 
-      <div class="filters" id="category-filters">
-        <button type="button" class="filter-btn active" data-cat="All">All Drinks</button>
-        <button type="button" class="filter-btn" data-cat="Coffee">Hot Coffee</button>
-        <button type="button" class="filter-btn" data-cat="Cold">Cold &amp; Refreshing</button>
-        <button type="button" class="filter-btn" data-cat="Soft">Soft Drinks</button>
-      </div>
+      <div class="filters" id="category-filters"></div>
     </div>
   </header>
 
@@ -409,15 +407,15 @@
   <div class="summary-dock">
     <div class="summary-inner">
       <div class="cart-top-line">
-        <div class="cart-lines" id="cart-lines">Tap + on a drink to start your order</div>
-        <button type="button" class="clear-btn" id="clear-cart" disabled>Clear</button>
+        <div class="cart-lines" id="cart-lines">Prek + te një pije për të filluar porosinë</div>
+        <button type="button" class="clear-btn" id="clear-cart" disabled>Pastro</button>
       </div>
       <div class="total-row">
         <div>
-          <div class="total-label">Total</div>
-          <div class="total-amount" id="order-total">0.00</div>
+          <div class="total-label">Totali</div>
+          <div class="total-amount" id="order-total">0 den</div>
         </div>
-        <button class="order-btn" id="submit-order" disabled>Place Order</button>
+        <button class="order-btn" id="submit-order" disabled>Porosit</button>
       </div>
       <div class="error-msg" id="error-msg"></div>
     </div>
@@ -426,10 +424,10 @@
   <div class="modal-backdrop" id="confirm-modal">
     <div class="modal-card">
       <div class="check-circle">✓</div>
-      <h2>Thank you for ordering!</h2>
-      <p>Your order has been sent to the bar and will be shortly done.</p>
+      <h2>Faleminderit për porosinë!</h2>
+      <p>Porosia u dërgua në bar dhe po përgatitet.</p>
       <div class="receipt-box" id="receipt-details"></div>
-      <button class="again-btn" id="close-modal">Order More Drinks</button>
+      <button class="again-btn" id="close-modal">Porosit Pije Tjera</button>
     </div>
   </div>
 
@@ -439,142 +437,93 @@
     const tableNumber = pathMatch ? decodeURIComponent(pathMatch[1]) : (params.get("table") || "");
 
     document.getElementById("table-heading").textContent =
-      tableNumber ? `Table ${tableNumber}` : "No Table";
+      tableNumber ? `Tavolina ${tableNumber}` : "Pa Tavolinë";
 
-    const DRINK_EXTRAS = {
-      1: { category: "Coffee", desc: "Rich single-origin shot with golden crema", theme: "espresso" },
-      2: { category: "Coffee", desc: "Velvety steamed milk & smooth espresso", theme: "latte" },
-      3: { category: "Cold", desc: "Chilled citrus tea over crisp ice", theme: "tea" },
-      4: { category: "Coffee", desc: "Equal parts espresso, milk & airy foam", theme: "cappuccino" },
-      5: { category: "Coffee", desc: "Vanilla milk layered with caramel drizzle", theme: "macchiato" },
-      6: { category: "Cold", desc: "Whisked ceremonial green tea & cold milk", theme: "matcha" },
-      7: { category: "Soft", desc: "Ice-cold classic Coca-Cola with fizz", theme: "cola" },
-      8: { category: "Soft", desc: "Chilled sparkling citrus refreshment", theme: "sparkling" }
-    };
+    let categories = [];
+    let flatMenu = [];
+    let activeCategoryId = "all";
+    const cart = {};
 
-    const FALLBACK_MENU = [
-      { id: 1, name: "Espresso", priceMinor: 120 },
-      { id: 2, name: "Caffe Latte", priceMinor: 180 },
-      { id: 3, name: "Iced Lemon Tea", priceMinor: 150 },
-      { id: 4, name: "Cappuccino", priceMinor: 190 },
-      { id: 5, name: "Caramel Macchiato", priceMinor: 220 },
-      { id: 6, name: "Iced Matcha Latte", priceMinor: 230 },
-      { id: 7, name: "Coca-Cola", priceMinor: 140 },
-      { id: 8, name: "Sparkling Orange", priceMinor: 150 }
-    ];
+    const formatDen = (den) => `${Number(den || 0)} den`;
 
-    function getDrinkSvg(theme) {
-      const palettes = {
-        espresso: { bg1: "#3b2316", bg2: "#1c100a", liquid: "#6f3b1e", accent: "#e8a849" },
-        latte: { bg1: "#4a3222", bg2: "#22160f", liquid: "#c69467", accent: "#fff3e2" },
-        tea: { bg1: "#3d2b14", bg2: "#1b1309", liquid: "#e09f3e", accent: "#ffe169" },
-        cappuccino: { bg1: "#462e20", bg2: "#1f140e", liquid: "#b57c52", accent: "#fae6cf" },
-        macchiato: { bg1: "#4d2f18", bg2: "#211309", liquid: "#d48c46", accent: "#ffb703" },
-        matcha: { bg1: "#1f3825", bg2: "#0e1c12", liquid: "#6ab04c", accent: "#badc58" },
-        cola: { bg1: "#3b1215", bg2: "#190709", liquid: "#3a0d12", accent: "#ff4d5a" },
-        sparkling: { bg1: "#422410", bg2: "#1d0f07", liquid: "#f77f00", accent: "#fcbf49" }
-      };
-      const p = palettes[theme] || palettes.espresso;
-
-      if (theme === "cola" || theme === "sparkling") {
+    function getFallbackSvg(categoryId) {
+      if (categoryId === "pije-freskuese" || categoryId === "uje" || categoryId === "pije-energjike") {
         return `
           <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="g_${theme}" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="${p.bg1}"/>
-                <stop offset="100%" stop-color="${p.bg2}"/>
-              </linearGradient>
-            </defs>
-            <rect width="80" height="80" rx="14" fill="url(#g_${theme})"/>
-            <rect x="27" y="18" width="26" height="44" rx="7" fill="${p.liquid}" stroke="${p.accent}" stroke-width="2"/>
-            <line x1="28" y1="34" x2="52" y2="34" stroke="${p.accent}" stroke-width="2" opacity="0.8"/>
-            <circle cx="35" cy="26" r="2" fill="${p.accent}" opacity="0.85"/>
-            <circle cx="44" cy="24" r="1.5" fill="${p.accent}" opacity="0.7"/>
-            <circle cx="39" cy="44" r="2" fill="${p.accent}" opacity="0.65"/>
+            <rect width="80" height="80" rx="14" fill="#291810"/>
+            <rect x="27" y="18" width="26" height="44" rx="7" fill="#3a1812" stroke="#e8a849" stroke-width="2"/>
+            <line x1="28" y1="34" x2="52" y2="34" stroke="#f6c46b" stroke-width="2" opacity="0.8"/>
           </svg>`;
       }
-
       return `
         <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="g_${theme}" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="${p.bg1}"/>
-              <stop offset="100%" stop-color="${p.bg2}"/>
-            </linearGradient>
-          </defs>
-          <rect width="80" height="80" rx="14" fill="url(#g_${theme})"/>
-          <path d="M22 33 H54 V46 C54 54.5 47.5 60 38 60 C28.5 60 22 54.5 22 46 Z" fill="${p.liquid}" stroke="${p.accent}" stroke-width="2"/>
-          <path d="M54 37 H59 C62.5 37 65 39.5 65 42.5 C65 45.5 62.5 48 59 48 H54" fill="none" stroke="${p.accent}" stroke-width="2.2"/>
-          <ellipse cx="38" cy="33" rx="16" ry="4" fill="${p.accent}" opacity="0.9"/>
-          <path d="M32 22 C30 19 34 17 32 14" fill="none" stroke="${p.accent}" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
-          <path d="M43 22 C41 19 45 17 43 14" fill="none" stroke="${p.accent}" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
+          <rect width="80" height="80" rx="14" fill="#2d1b12"/>
+          <path d="M22 33 H54 V46 C54 54.5 47.5 60 38 60 C28.5 60 22 54.5 22 46 Z" fill="#6f3b1e" stroke="#e8a849" stroke-width="2"/>
+          <ellipse cx="38" cy="33" rx="16" ry="4" fill="#f6c46b" opacity="0.9"/>
         </svg>`;
     }
 
-    let menu = [];
-    let activeCategory = "All";
-    const cart = {};
-    const formatMoney = (minor) => (minor / 100).toFixed(2);
+    function renderFilters() {
+      const filtersEl = document.getElementById("category-filters");
+      filtersEl.innerHTML = "";
 
-    function enrichMenu(rawItems) {
-      const list = Array.isArray(rawItems) && rawItems.length ? rawItems : FALLBACK_MENU;
-      const merged = list.map((item, idx) => {
-        const extra = DRINK_EXTRAS[item.id] || {
-          category: "Coffee",
-          desc: "Freshly prepared at the bar",
-          theme: idx % 2 === 0 ? "latte" : "tea"
-        };
-        return {
-          id: item.id,
-          name: item.name,
-          priceMinor: item.priceMinor,
-          category: extra.category,
-          desc: extra.desc,
-          theme: extra.theme
-        };
+      const allBtn = document.createElement("button");
+      allBtn.type = "button";
+      allBtn.className = `filter-btn${activeCategoryId === "all" ? " active" : ""}`;
+      allBtn.textContent = "Të gjitha";
+      allBtn.addEventListener("click", () => selectCategory("all", "Prek çdo produkt për ta parë nga afër dhe dërgo porosinë në bar."));
+      filtersEl.appendChild(allBtn);
+
+      categories.forEach((cat) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `filter-btn${activeCategoryId === cat.id ? " active" : ""}`;
+        btn.textContent = `${cat.name} (${(cat.items || []).length})`;
+        btn.addEventListener("click", () => selectCategory(cat.id, cat.subtitle || "Prek çdo produkt për ta parë nga afër."));
+        filtersEl.appendChild(btn);
       });
+    }
 
-      // Ensure Coca-Cola is included even if /api/menu only returns the initial 3 items
-      if (!merged.some((m) => m.name.toLowerCase().includes("cola"))) {
-        merged.push({
-          id: 7,
-          name: "Coca-Cola",
-          priceMinor: 140,
-          category: "Soft",
-          desc: "Ice-cold classic Coca-Cola with fizz",
-          theme: "cola"
-        });
-      }
-      return merged;
+    function selectCategory(catId, subtitle) {
+      activeCategoryId = catId;
+      document.getElementById("category-subtitle").textContent = subtitle;
+      renderFilters();
+      renderMenu();
     }
 
     function renderMenu() {
       const container = document.getElementById("menu-list");
       container.innerHTML = "";
 
-      const visibleItems = activeCategory === "All"
-        ? menu
-        : menu.filter((m) => m.category === activeCategory);
+      const visibleItems = activeCategoryId === "all"
+        ? flatMenu
+        : flatMenu.filter((m) => m.categoryId === activeCategoryId);
 
       visibleItems.forEach((item) => {
         const qty = cart[item.id] || 0;
         const div = document.createElement("div");
         div.className = `card${qty > 0 ? " has-qty" : ""}`;
+
+        const artHtml = item.image
+          ? `<img src="${item.image}" alt="${item.name}" onerror="this.parentElement.innerHTML = getFallbackSvg('${item.categoryId}')" />`
+          : getFallbackSvg(item.categoryId);
+
         div.innerHTML = `
-          <div class="drink-art">${getDrinkSvg(item.theme)}</div>
+          <div class="drink-art">${artHtml}</div>
           <div class="info">
             <div class="drink-name">${item.name}</div>
-            <div class="drink-desc">${item.desc}</div>
-            <div class="drink-price">${formatMoney(item.priceMinor)}</div>
+            <div class="drink-desc">${item.categoryName}</div>
+            <div class="drink-price">${formatDen(item.price)}</div>
           </div>
           <div class="controls">
-            <button type="button" onclick="changeQty(${item.id}, -1)">−</button>
+            <button type="button" onclick="changeQty('${item.id}', -1)">−</button>
             <span class="qty-num">${qty}</span>
-            <button type="button" class="plus" onclick="changeQty(${item.id}, 1)">+</button>
+            <button type="button" class="plus" onclick="changeQty('${item.id}', 1)">+</button>
           </div>
         `;
         container.appendChild(div);
       });
+
       renderSummary();
     }
 
@@ -591,30 +540,21 @@
       const totalEl = document.getElementById("order-total");
       const btn = document.getElementById("submit-order");
       const clearBtn = document.getElementById("clear-cart");
-      let totalMinor = 0;
+      let totalDen = 0;
       const lines = [];
 
-      for (const [idStr, qty] of Object.entries(cart)) {
-        const item = menu.find((m) => m.id === Number(idStr));
+      for (const [id, qty] of Object.entries(cart)) {
+        const item = flatMenu.find((m) => m.id === id);
         if (!item) continue;
-        totalMinor += item.priceMinor * qty;
+        totalDen += Number(item.price || 0) * qty;
         lines.push(`${qty}× ${item.name}`);
       }
 
-      linesEl.textContent = lines.length ? lines.join(" • ") : "Tap + on a drink to start your order";
-      totalEl.textContent = formatMoney(totalMinor);
+      linesEl.textContent = lines.length ? lines.join(" • ") : "Prek + te një pije për të filluar porosinë";
+      totalEl.textContent = formatDen(totalDen);
       btn.disabled = lines.length === 0;
       clearBtn.disabled = lines.length === 0;
     }
-
-    document.querySelectorAll(".filter-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        activeCategory = btn.dataset.cat;
-        renderMenu();
-      });
-    });
 
     document.getElementById("clear-cart").addEventListener("click", () => {
       Object.keys(cart).forEach((k) => delete cart[k]);
@@ -627,42 +567,43 @@
       const btn = document.getElementById("submit-order");
       errEl.textContent = "";
 
-      if (!tableNumber) {
-        errEl.textContent = "Please scan a valid table QR code first.";
+      const parsedTable = Number(tableNumber);
+      if (!Number.isInteger(parsedTable) || parsedTable <= 0) {
+        errEl.textContent = "Skanoni një kod QR të vlefshëm të tavolinës.";
         return;
       }
 
-      const items = Object.entries(cart).map(([id, qty]) => ({ id: Number(id), qty }));
+      const items = Object.entries(cart).map(([id, qty]) => ({ id, qty }));
       if (!items.length) return;
 
       btn.disabled = true;
-      btn.textContent = "Sending...";
+      btn.textContent = "Duke dërguar...";
 
       try {
         const res = await fetch("/api/orders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tableNumber, items })
+          body: JSON.stringify({ table: parsedTable, items })
         });
         const data = await res.json();
         if (!res.ok) {
-          errEl.textContent = data.error || "Could not send order.";
+          errEl.textContent = data.error || "Porosia nuk u dërgua.";
           btn.disabled = false;
-          btn.textContent = "Place Order";
+          btn.textContent = "Porosit";
           return;
         }
 
         Object.keys(cart).forEach((k) => delete cart[k]);
-        btn.textContent = "Place Order";
+        btn.textContent = "Porosit";
         renderMenu();
 
         document.getElementById("receipt-details").textContent =
-          `Table ${data.tableNumber} • Order #${data.orderId} • Total: ${formatMoney(data.totalMinor)}`;
+          `Tavolina ${data.table} • Porosia #${data.id} • Totali: ${formatDen(data.totalDen)}`;
         document.getElementById("confirm-modal").classList.add("open");
       } catch (e) {
-        errEl.textContent = "Connection error. Please try again.";
+        errEl.textContent = "Gabim lidhjeje. Provoni përsëri.";
         btn.disabled = false;
-        btn.textContent = "Place Order";
+        btn.textContent = "Porosit";
       }
     });
 
@@ -673,12 +614,22 @@
     fetch("/api/menu")
       .then((r) => r.json())
       .then((data) => {
-        menu = enrichMenu(data);
+        categories = Array.isArray(data) ? data : [];
+        flatMenu = [];
+        for (const cat of categories) {
+          for (const item of cat.items || []) {
+            flatMenu.push({
+              ...item,
+              categoryId: cat.id,
+              categoryName: cat.name
+            });
+          }
+        }
+        renderFilters();
         renderMenu();
       })
       .catch(() => {
-        menu = enrichMenu(FALLBACK_MENU);
-        renderMenu();
+        document.getElementById("error-msg").textContent = "Nuk u ngarkua menuja nga serveri.";
       });
   </script>
 </body>
