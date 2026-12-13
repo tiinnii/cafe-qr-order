@@ -398,3 +398,197 @@
         gain.gain.setValueAtTime(0.15, ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
         osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.35);
+      } catch (e) {}
+    }
+
+    function updateTotals() {
+      const shift = barState.activeShift || "1";
+      const shiftName = shift === "1" ? "1st Shift" : "2nd Shift";
+
+      document.getElementById("btn-shift-1").classList.toggle("active", shift === "1");
+      document.getElementById("btn-shift-2").classList.toggle("active", shift === "2");
+      document.getElementById("active-shift-label").textContent = `${shiftName} Total`;
+      document.getElementById("reset-shift-btn").textContent = `Reset ${shiftName}`;
+
+      const shiftResetIso = barState.resetTimes ? barState.resetTimes[shift] : null;
+      const shiftResetMs = shiftResetIso ? new Date(shiftResetIso).getTime() : 0;
+      const dayResetMs = barState.allDayResetAt ? new Date(barState.allDayResetAt).getTime() : 0;
+
+      const shiftOrders = orders.filter((o) => {
+        const oShift = String(o.shift || "1");
+        const createdMs = new Date(o.createdAt).getTime();
+        return oShift === shift && createdMs >= shiftResetMs;
+      });
+      const shiftSum = shiftOrders.reduce((acc, o) => acc + (Number(o.totalMinor) || 0), 0);
+
+      const dayOrders = orders.filter((o) => {
+        const createdMs = new Date(o.createdAt).getTime();
+        return createdMs >= dayResetMs;
+      });
+      const daySum = dayOrders.reduce((acc, o) => acc + (Number(o.totalMinor) || 0), 0);
+
+      document.getElementById("shift-total").textContent = formatMoney(shiftSum);
+      document.getElementById("shift-count").textContent = `${shiftOrders.length} order${shiftOrders.length === 1 ? "" : "s"}`;
+
+      document.getElementById("day-total").textContent = formatMoney(daySum);
+      document.getElementById("day-count").textContent = `${dayOrders.length} order${dayOrders.length === 1 ? "" : "s"}`;
+    }
+
+    async function selectShift(shiftNum) {
+      const res = await fetch("/api/bar-state", {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ activeShift: shiftNum })
+      });
+      if (res.status === 401) return lockScreen();
+      barState = await res.json();
+      updateTotals();
+    }
+
+    async function resetCurrentShift() {
+      const shift = barState.activeShift || "1";
+      const label = shift === "1" ? "1st Shift" : "2nd Shift";
+      if (!confirm(`Reset ${label} total back to 0.00?`)) return;
+
+      const res = await fetch("/api/bar-state", {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ resetShift: shift })
+      });
+      if (res.status === 401) return lockScreen();
+      barState = await res.json();
+      updateTotals();
+    }
+
+    async function resetAllDay() {
+      if (!confirm("Reset the Whole Day total back to 0.00?")) return;
+
+      const res = await fetch("/api/bar-state", {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ resetAllDay: true })
+      });
+      if (res.status === 401) return lockScreen();
+      barState = await res.json();
+      updateTotals();
+    }
+
+    function render() {
+      updateTotals();
+      const grid = document.getElementById("orders-grid");
+      const empty = document.getElementById("empty-msg");
+      grid.innerHTML = "";
+
+      if (!orders.length) {
+        empty.style.display = "block";
+        return;
+      }
+      empty.style.display = "none";
+
+      const sorted = [...orders].sort((a, b) => {
+        if (a.status === b.status) return b.orderId - a.orderId;
+        return a.status === "NEW" ? -1 : 1;
+      });
+
+      sorted.forEach((order) => {
+        const isNew = order.status === "NEW";
+        const shiftLabel = String(order.shift || "1") === "2" ? "Shift 2" : "Shift 1";
+        const card = document.createElement("div");
+        card.className = `order-card ${isNew ? "new" : "done"}`;
+        card.innerHTML = `
+          <div>
+            <div class="card-head">
+              <div class="table-tag">Table ${order.tableNumber}</div>
+              <div class="badges">
+                <span class="shift-tag">${shiftLabel}</span>
+                <span class="badge ${isNew ? "new" : "done"}">${order.status}</span>
+              </div>
+            </div>
+            <div class="meta">Order #${order.orderId} • ${formatTime(order.createdAt)}</div>
+            <ul>
+              ${order.items.map(i => `<li><span>${i.qty}× ${i.name}</span><span>${formatMoney(i.lineMinor)}</span></li>`).join("")}
+            </ul>
+          </div>
+          <div>
+            <div class="total"><span>Total</span><span>${formatMoney(order.totalMinor)}</span></div>
+            <div class="card-actions">
+              <button class="action-btn ${isNew ? "btn-done" : "btn-reopen"}"
+                      onclick="toggleStatus(${order.orderId}, '${isNew ? "DONE" : "NEW"}')">
+                ${isNew ? "Mark Done" : "Reopen Order"}
+              </button>
+              <button class="btn-delete" onclick="deleteOrder(${order.orderId})">Delete</button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    async function toggleStatus(orderId, status) {
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ status })
+      });
+      if (res.status === 401) return lockScreen();
+    }
+
+    async function deleteOrder(orderId) {
+      if (!confirm(`Delete Order #${orderId}?`)) return;
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: "DELETE",
+        headers: authHeaders()
+      });
+      if (res.status === 401) return lockScreen();
+    }
+
+    const socket = io();
+    const statusEl = document.getElementById("conn-status");
+
+    socket.on("connect", () => {
+      statusEl.textContent = "Live Connected";
+      statusEl.classList.remove("offline");
+    });
+
+    socket.on("disconnect", () => {
+      statusEl.textContent = "Disconnected";
+      statusEl.classList.add("offline");
+    });
+
+    socket.on("new_order", (order) => {
+      if (!staffPin) return;
+      orders.unshift(order);
+      playChime();
+      render();
+    });
+
+    socket.on("order_updated", (updated) => {
+      if (!staffPin) return;
+      const idx = orders.findIndex((o) => o.orderId === updated.orderId);
+      if (idx !== -1) orders[idx] = updated;
+      render();
+    });
+
+    socket.on("order_deleted", ({ orderId }) => {
+      if (!staffPin) return;
+      orders = orders.filter((o) => Number(o.orderId) !== Number(orderId));
+      render();
+    });
+
+    socket.on("bar_state_updated", (nextState) => {
+      if (!staffPin) return;
+      barState = nextState;
+      updateTotals();
+    });
+
+    if (staffPin) {
+      loadDashboardData();
+    } else {
+      document.getElementById("pin-input").focus();
+    }
+  </script>
+</body>
+</html>
