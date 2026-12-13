@@ -11,10 +11,10 @@ const io = new Server(server);
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
+const BAR_PIN = process.env.BAR_PIN || "1111";
 const ORDERS_FILE = path.join(__dirname, "orders.json");
 const STATE_FILE = path.join(__dirname, "bar-state.json");
 
-// Prices in smallest currency unit (e.g., 140 = 1.40)
 const MENU = [
   { id: 1, name: "Espresso", priceMinor: 120, image: "/images/espresso.jpg" },
   { id: 2, name: "Caffe Latte", priceMinor: 180, image: "/images/latte.jpg" },
@@ -56,19 +56,36 @@ if (!("allDayResetAt" in barState)) barState.allDayResetAt = null;
 
 let nextOrderId = orders.reduce((max, o) => Math.max(max, Number(o.orderId) || 0), 0) + 1;
 
+function requireBarPin(req, res, next) {
+  const pin = String(req.headers["x-bar-pin"] || "");
+  if (pin !== BAR_PIN) {
+    return res.status(401).json({ error: "Invalid or missing staff PIN." });
+  }
+  next();
+}
+
+// Verify PIN before loading bar data
+app.post("/api/bar-auth", (req, res) => {
+  const pin = String(req.body.pin || "").trim();
+  if (pin !== BAR_PIN) {
+    return res.status(401).json({ error: "Incorrect PIN." });
+  }
+  return res.json({ ok: true });
+});
+
 app.get("/api/menu", (req, res) => {
   res.json(MENU);
 });
 
-app.get("/api/orders", (req, res) => {
+app.get("/api/orders", requireBarPin, (req, res) => {
   res.json(orders);
 });
 
-app.get("/api/bar-state", (req, res) => {
+app.get("/api/bar-state", requireBarPin, (req, res) => {
   res.json(barState);
 });
 
-app.post("/api/bar-state", (req, res) => {
+app.post("/api/bar-state", requireBarPin, (req, res) => {
   if (req.body.activeShift === "1" || req.body.activeShift === "2") {
     barState.activeShift = req.body.activeShift;
   }
@@ -137,7 +154,7 @@ app.post("/api/orders", (req, res) => {
   return res.status(201).json(order);
 });
 
-app.patch("/api/orders/:id", (req, res) => {
+app.patch("/api/orders/:id", requireBarPin, (req, res) => {
   const orderId = Number(req.params.id);
   const order = orders.find((o) => Number(o.orderId) === orderId);
   if (!order) {
@@ -152,7 +169,7 @@ app.patch("/api/orders/:id", (req, res) => {
   return res.json(order);
 });
 
-app.delete("/api/orders/:id", (req, res) => {
+app.delete("/api/orders/:id", requireBarPin, (req, res) => {
   const orderId = Number(req.params.id);
   const index = orders.findIndex((o) => Number(o.orderId) === orderId);
   if (index === -1) {
