@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bar Orders Monitor</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #181c23;
+      --border: #282e3a;
+      --ink: #f3f5f8;
+      --muted: #9aa4b2;
+      --gold: #ffb703;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 22px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar h1 { margin: 0; font-size: 24px; }
+    .totals-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .stat-card {
+      background: #1d222c;
+      border: 1px solid #323b4d;
+      padding: 8px 12px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 142px;
+    }
+    .stat-card.active-shift {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px rgba(255, 183, 3, 0.35);
+      background: #232833;
+    }
+    .stat-card.all-day {
+      background: #171c26;
+      border-color: #3d4961;
+      min-width: 156px;
+    }
+    .stat-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .shift-select-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid #384254;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      cursor: pointer;
+    }
+    .stat-card.active-shift .shift-select-btn {
+      background: var(--gold);
+      color: #14110b;
+      border-color: var(--gold);
+    }
+    .reset-mini-btn {
+      background: #2b1d1d;
+      color: #fca5a5;
+      border: 1px solid #5c2b2b;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      cursor: pointer;
+    }
+    .reset-mini-btn:hover {
+      background: #dc2626;
+      color: #fff;
+      border-color: #dc2626;
+    }
+    .stat-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .stat-value {
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--gold);
+    }
+    .stat-card.all-day .stat-value {
+      color: #fff;
+    }
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #16261d;
+      color: #86efac;
+      border: 1px solid #244733;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    /* Pop-up Toast Alert */
+    #popup {
+      display: none;
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 999;
+      background: linear-gradient(135deg, #ffb703, #fb8500);
+      color: #14110b;
+      padding: 18px 22px;
+      border-radius: 16px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      max-width: 380px;
+      animation: slideIn 0.25s ease-out;
+    }
+    @keyframes slideIn {
+      from { transform: translateY(-16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .popup-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      font-weight: 800;
+      opacity: 0.85;
+    }
+    .popup-table {
+      font-size: 24px;
+      font-weight: 900;
+      margin: 2px 0 6px;
+    }
+    .popup-items {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .popup-total {
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    /* Orders Grid */
+    #orders-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 16px;
+    }
+    .empty-state {
+      color: var(--muted);
+      font-size: 16px;
+      padding: 40px 0;
+    }
+    .order-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-top: 5px solid var(--gold);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+    .order-card.done {
+      opacity: 0.45;
+      border-top-color: var(--green);
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .table-badge {
+      background: rgba(255, 183, 3, 0.16);
+      color: var(--gold);
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: right;
+    }
+    .item-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 14px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .item-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 9px 0;
+      font-size: 15px;
+      border-bottom: 1px dashed rgba(255,255,255,0.07);
+    }
+    .item-list li:last-child { border-bottom: none; }
+    .card-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .order-total {
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .done-btn {
+      background: #232a36;
+      color: #fff;
+      border: 1px solid #384254;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .done-btn:hover,
+    .order-card.done .done-btn {
+      background: var(--green);
+      border-color: var(--green);
+      color: #09150d;
+    }
+    .delete-btn {
+      background: #2a181b;
+      color: #fca5a5;
+      border: 1px solid #5a272e;
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .delete-btn:hover {
+      background: var(--red);
+      border-color: var(--red);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>Bar Orders Monitor</h1>
+    <div class="totals-panel">
+      <div class="stat-card" id="card-shift-1">
+        <div class="stat-top">
+          <span class="stat-label">1st Shift</span>
+          <button class="shift-select-btn" type="button" id="use-shift-1">Select</button>
+          <button class="reset-mini-btn" type="button" id="reset-shift-1">Reset</button>
+        </div>
+        <span class="stat-value" id="shift-1-total">0.00</span>
+      </div>
+
+      <div class="stat-card" id="card-shift-2">
+        <div class="stat-top">
+          <span class="stat-label">2nd Shift</span>
+          <button class="shift-select-btn" type="button" id="use-shift-2">Select</button>
+          <button class="reset-mini-btn" type="button" id="reset-shift-2">Reset</button>
+        </div>
+        <span class="stat-value" id="shift-2-total">0.00</span>
+      </div>
+
+      <div class="stat-card all-day">
+        <div class="stat-top">
+          <span class="stat-label">All Day Total</span>
+          <button class="reset-mini-btn" type="button" id="reset-all-day">Reset</button>
+        </div>
+        <div class="stat-bottom">
+          <span class="stat-value" id="all-day-total">0.00</span>
+          <span class="stat-label" id="today-count">0 orders</span>
+        </div>
+      </div>
+
+      <div class="live-badge"><span class="dot"></span><span id="conn-status">Live Connected</span></div>
+    </div>
+  </div>
+
+  <div id="popup"></div>
+  <div id="orders-container"><div class="empty-state" id="empty-msg">Waiting for table orders...</div></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const container = document.getElementById("orders-container");
+    const popup = document.getElementById("popup");
+    const connStatus = document.getElementById("conn-status");
+    const shift1TotalEl = document.getElementById("shift-1-total");
+    const shift2TotalEl = document.getElementById("shift-2-total");
+    const allDayTotalEl = document.getElementById("all-day-total");
+    const todayCountEl = document.getElementById("today-count");
+    let popupTimer = null;
+
+    let allOrders = [];
+    const cardMap = new Map();
+    let barState = { activeShift: "1", resetTimes: { "1": null, "2": null }, allDayResetAt: null };
+
+    const formatMoney = (minor) => (minor / 100).toFixed(2);
+
+    function getLocalDayKey(dateInput) {
+      const d = dateInput ? new Date(dateInput) : new Date();
+      if (Number.isNaN(d.getTime())) return "";
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function updateShiftHighlights() {
+      const is1 = barState.activeShift === "1";
+      document.getElementById("card-shift-1").classList.toggle("active-shift", is1);
+      document.getElementById("card-shift-2").classList.toggle("active-shift", !is1);
+      document.getElementById("use-shift-1").textContent = is1 ? "Active" : "Select";
+      document.getElementById("use-shift-2").textContent = !is1 ? "Active" : "Select";
+    }
+
+    function recalculateTotals() {
+      const todayKey = getLocalDayKey(new Date());
+      let shift1Minor = 0;
+      let shift2Minor = 0;
+      let allDayMinor = 0;
+      let todayOrders = 0;
+
+      const reset1Ms = barState.resetTimes && barState.resetTimes["1"]
+        ? new Date(barState.resetTimes["1"]).getTime()
+        : 0;
+      const reset2Ms = barState.resetTimes && barState.resetTimes["2"]
+        ? new Date(barState.resetTimes["2"]).getTime()
+        : 0;
+      const allDayResetMs = barState.allDayResetAt
+        ? new Date(barState.allDayResetAt).getTime()
+        : 0;
+
+      for (const o of allOrders) {
+        if (getLocalDayKey(o.createdAt) !== todayKey) continue;
+        const amt = Number(o.totalMinor || 0);
+        const createdMs = new Date(o.createdAt).getTime();
+
+        if (createdMs >= allDayResetMs) {
+          allDayMinor += amt;
+          todayOrders += 1;
+        }
+
+        const orderShift = o.shift === "2" ? "2" : "1";
+        if (orderShift === "1" && createdMs >= reset1Ms) {
+          shift1Minor += amt;
+        } else if (orderShift === "2" && createdMs >= reset2Ms) {
+          shift2Minor += amt;
+        }
+      }
+
+      shift1TotalEl.textContent = formatMoney(shift1Minor);
+      shift2TotalEl.textContent = formatMoney(shift2Minor);
+      allDayTotalEl.textContent = formatMoney(allDayMinor);
+      todayCountEl.textContent = `${todayOrders} ${todayOrders === 1 ? "order" : "orders"}`;
+      updateShiftHighlights();
+    }
+
+    function removeOrderFromView(orderId) {
+      const numId = Number(orderId);
+      allOrders = allOrders.filter((o) => Number(o.orderId) !== numId);
+      const card = cardMap.get(numId);
+      if (card) {
+        card.remove();
+        cardMap.delete(numId);
+      }
+      if (cardMap.size === 0 && !document.getElementById("empty-msg")) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.id = "empty-msg";
+        empty.textContent = "Waiting for table orders...";
+        container.appendChild(empty);
+      }
+    }
+
+    async function updateBarState(payload) {
+      const res = await fetch("/api/bar-state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      barState = await res.json();
+      recalculateTotals();
+    }
+
+    document.getElementById("use-shift-1").addEventListener("click", () => {
+      updateBarState({ activeShift: "1" });
+    });
+
+    document.getElementById("use-shift-2").addEventListener("click", () => {
+      updateBarState({ activeShift: "2" });
+    });
+
+    document.getElementById("reset-shift-1").addEventListener("click", () => {
+      updateBarState({ resetShift: "1" });
+    });
+
+    document.getElementById("reset-shift-2").addEventListener("click", () => {
+      updateBarState({ resetShift: "2" });
+    });
+
+    document.getElementById("reset-all-day").addEventListener("click", () => {
+      updateBarState({ resetAllDay: true });
+    });
+
+    socket.on("connect", () => { connStatus.textContent = "Live Connected"; });
+    socket.on("disconnect", () => { connStatus.textContent = "Reconnecting..."; });
+
+    function showPopup(order) {
+      const summary = order.items.map((i) => `${i.qty}× ${i.name}`).join(", ");
+      const orderShift = order.shift === "2" ? "2" : "1";
+      const shiftTotal = orderShift === "1" ? shift1TotalEl.textContent : shift2TotalEl.textContent;
+      popup.innerHTML = `
+        <div class="popup-title">New Order Arrived</div>
+        <div class="popup-table">Table ${order.tableNumber}</div>
+        <div class="popup-items">${summary}</div>
+        <div class="popup-total">Order: ${formatMoney(order.totalMinor)} • Shift ${orderShift}: ${shiftTotal}</div>
+      `;
+      popup.style.display = "block";
+      clearTimeout(popupTimer);
+      popupTimer = setTimeout(() => {
+        popup.style.display = "none";
+      }, 8000);
+    }
+
+    function applyCardDoneState(card, isDone) {
+      card.classList.toggle("done", isDone);
+      const btn = card.querySelector(".done-btn");
+      if (btn) btn.textContent = isDone ? "Completed ✓" : "Mark Done";
+    }
+
+    function renderOrder(order, prepend = true) {
+      const empty = document.getElementById("empty-msg");
+      if (empty) empty.remove();
+
+      const numId = Number(order.orderId);
+      if (cardMap.has(numId)) {
+        applyCardDoneState(cardMap.get(numId), order.status === "DONE");
+        return;
+      }
+
+      const card = document.createElement("div");
+      card.className = "order-card";
+      const timeStr = order.createdAt
+        ? new Date(order.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        : "";
+      const shiftTag = order.shift === "2" ? "2nd Shift" : "1st Shift";
+      const itemsHtml = order.items
+        .map((i) => `<li><span><strong>${i.qty}×</strong> ${i.name}</span><span>${formatMoney(i.lineMinor)}</span></li>`)
+        .join("");
+
+      card.innerHTML = `
+        <div>
+          <div class="card-head">
+            <span class="table-badge">Table ${order.tableNumber}</span>
+            <div class="meta">Order #${order.orderId} • ${shiftTag}<br/>${timeStr}</div>
+          </div>
+          <ul class="item-list">${itemsHtml}</ul>
+        </div>
+        <div class="card-foot">
+          <div class="order-total">Total: ${formatMoney(order.totalMinor)}</div>
+          <div class="card-actions">
+            <button class="done-btn" type="button">Mark Done</button>
+            <button class="delete-btn" type="button">Delete</button>
+          </div>
+        </div>
+      `;
+
+      applyCardDoneState(card, order.status === "DONE");
+
+      card.querySelector(".done-btn").addEventListener("click", async () => {
+        const nextStatus = card.classList.contains("done") ? "NEW" : "DONE";
+        applyCardDoneState(card, nextStatus === "DONE");
+        order.status = nextStatus;
+
+        await fetch(`/api/orders/${order.orderId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: nextStatus })
+        });
+      });
+
+      card.querySelector(".delete-btn").addEventListener("click", async () => {
+        const res = await fetch(`/api/orders/${order.orderId}`, { method: "DELETE" });
+        if (res.ok) {
+          removeOrderFromView(order.orderId);
+        }
+      });
+
+      cardMap.set(numId, card);
+      if (prepend) container.prepend(card);
+      else container.appendChild(card);
+    }
+
+    Promise.all([
+      fetch("/api/bar-state").then((r) => r.json()),
+      fetch("/api/orders").then((r) => r.json())
+    ]).then(([state, existing]) => {
+      if (state && state.activeShift) barState = state;
+      allOrders = Array.isArray(existing) ? existing : [];
+      allOrders.slice().reverse().forEach((o) => renderOrder(o, true));
+      recalculateTotals();
+    });
+
+    socket.on("bar_state_updated", (nextState) => {
+      barState = nextState;
+      recalculateTotals();
+    });
+
+    socket.on("new_order", (order) => {
+      allOrders.unshift(order);
+      renderOrder(order, true);
+      recalculateTotals();
+      showPopup(order);
+    });
+
+    socket.on("order_updated", (updatedOrder) => {
+      const target = allOrders.find((o) => Number(o.orderId) === Number(updatedOrder.orderId));
+      if (target) target.status = updatedOrder.status;
+      if (cardMap.has(Number(updatedOrder.orderId))) {
+        applyCardDoneState(cardMap.get(Number(updatedOrder.orderId)), updatedOrder.status === "DONE");
+      }
+    });
+
+    socket.on("order_deleted", (payload) => {
+      if (payload && payload.orderId != null) {
+        removeOrderFromView(payload.orderId);
+      }
+    });
+  </script>
+</body>
+</html>

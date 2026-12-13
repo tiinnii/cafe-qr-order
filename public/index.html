@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cafe Lounge Menu</title>
+  <style>
+    :root {
+      --bg-deep: #120d0a;
+      --bg-warm: #1f1510;
+      --surface: rgba(34, 24, 19, 0.88);
+      --surface-hover: rgba(48, 34, 27, 0.96);
+      --ink: #faf5ef;
+      --muted: #c8b6a6;
+      --gold: #e8a849;
+      --gold-bright: #f6c46b;
+      --accent: #c96424;
+      --accent-dark: #9f4914;
+      --border: rgba(232, 168, 73, 0.2);
+      --ok: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 15% 0%, rgba(217, 119, 45, 0.26), transparent 45%),
+        radial-gradient(circle at 88% 12%, rgba(232, 168, 73, 0.16), transparent 40%),
+        radial-gradient(rgba(255, 235, 210, 0.04) 1px, transparent 0);
+      background-size: 100% 100%, 100% 100%, 22px 22px;
+      padding-bottom: 165px;
+    }
+
+    /* Fancy Lounge Header */
+    header {
+      position: relative;
+      background: linear-gradient(155deg, rgba(43, 27, 19, 0.96), rgba(22, 15, 11, 0.98));
+      border-bottom: 1px solid var(--border);
+      padding: 22px 18px 20px;
+      border-bottom-left-radius: 26px;
+      border-bottom-right-radius: 26px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+    .container {
+      max-width: 660px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-eyebrow {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--gold);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+    }
+    .table-pill {
+      background: linear-gradient(135deg, rgba(232, 168, 73, 0.22), rgba(201, 100, 36, 0.22));
+      border: 1px solid rgba(246, 196, 107, 0.45);
+      color: var(--gold-bright);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 14px;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+    header p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.4;
+    }
+
+    /* Category Filter Pills */
+    .filters {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 16px 0 6px;
+      scrollbar-width: none;
+    }
+    .filters::-webkit-scrollbar { display: none; }
+    .filter-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+    .filter-btn.active {
+      background: linear-gradient(135deg, var(--gold), var(--accent));
+      color: #160e09;
+      border-color: transparent;
+      box-shadow: 0 4px 14px rgba(232, 168, 73, 0.3);
+    }
+
+    /* Drink Cards */
+    #menu-list {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      padding: 12px 14px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .card:hover {
+      background: var(--surface-hover);
+      border-color: rgba(246, 196, 107, 0.42);
+    }
+    .card.has-qty {
+      border-color: var(--gold);
+      box-shadow: 0 8px 24px rgba(232, 168, 73, 0.14);
+    }
+    .drink-art {
+      width: 76px;
+      height: 76px;
+      border-radius: 14px;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: #1b120d;
+    }
+    .drink-art svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .info { flex: 1; min-width: 0; }
+    .drink-name {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 3px;
+      color: var(--ink);
+    }
+    .drink-desc {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .drink-price {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(18, 12, 9, 0.85);
+      border: 1px solid rgba(232, 168, 73, 0.22);
+      padding: 5px 8px;
+      border-radius: 999px;
+    }
+    .controls button {
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 50%;
+      background: #2d2018;
+      color: var(--ink);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .controls button:active { transform: scale(0.92); }
+    .controls button.plus {
+      background: linear-gradient(135deg, var(--gold), var(--accent));
+      color: #170e09;
+    }
+    .qty-num {
+      min-width: 18px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 15px;
+    }
+
+    /* Sticky Bottom Order Dock */
+    .summary-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(18, 12, 9, 0.94);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid rgba(232, 168, 73, 0.28);
+      color: #fff;
+      padding: 14px 16px 18px;
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      box-shadow: 0 -12px 34px rgba(0, 0, 0, 0.65);
+    }
+    .summary-inner {
+      max-width: 660px;
+      margin: 0 auto;
+    }
+    .cart-top-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .cart-lines {
+      font-size: 13px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+    .clear-btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .clear-btn:hover:not(:disabled) {
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    .clear-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .total-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      font-weight: 700;
+    }
+    .total-amount {
+      font-size: 25px;
+      font-weight: 900;
+      color: var(--gold-bright);
+    }
+    .order-btn {
+      background: linear-gradient(135deg, var(--gold), var(--accent));
+      color: #170e09;
+      border: none;
+      border-radius: 15px;
+      padding: 14px 26px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(232, 168, 73, 0.35);
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .order-btn:active { transform: scale(0.98); }
+    .order-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .error-msg {
+      color: #fca5a5;
+      font-size: 13px;
+      margin: 6px 0 0;
+      min-height: 16px;
+    }
+
+    /* Confirmation Pop-up Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 7, 5, 0.78);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: linear-gradient(160deg, #271b14, #19110d);
+      border: 1px solid rgba(232, 168, 73, 0.38);
+      color: var(--ink);
+      width: 100%;
+      max-width: 400px;
+      border-radius: 24px;
+      padding: 30px 24px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      animation: popIn 0.22s ease-out;
+    }
+    @keyframes popIn {
+      from { transform: scale(0.92); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .check-circle {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: var(--ok);
+      font-size: 32px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      margin: 0 auto 14px;
+    }
+    .modal-card h2 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      color: var(--gold-bright);
+    }
+    .modal-card p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 15px;
+    }
+    .receipt-box {
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(232, 168, 73, 0.2);
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 14px;
+      margin-bottom: 18px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .again-btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--gold), var(--accent));
+      color: #160e09;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="header-top">
+        <div>
+          <div class="brand-eyebrow">Lounge &amp; Espresso Bar</div>
+          <h1>Cafe Menu</h1>
+        </div>
+        <span class="table-pill" id="table-heading">Table —</span>
+      </div>
+      <p>Tap your favorite drinks to add them and send straight to the bar.</p>
+
+      <div class="filters" id="category-filters">
+        <button type="button" class="filter-btn active" data-cat="All">All Drinks</button>
+        <button type="button" class="filter-btn" data-cat="Coffee">Hot Coffee</button>
+        <button type="button" class="filter-btn" data-cat="Cold">Cold &amp; Refreshing</button>
+        <button type="button" class="filter-btn" data-cat="Soft">Soft Drinks</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="menu-list"></div>
+  </main>
+
+  <div class="summary-dock">
+    <div class="summary-inner">
+      <div class="cart-top-line">
+        <div class="cart-lines" id="cart-lines">Tap + on a drink to start your order</div>
+        <button type="button" class="clear-btn" id="clear-cart" disabled>Clear</button>
+      </div>
+      <div class="total-row">
+        <div>
+          <div class="total-label">Total</div>
+          <div class="total-amount" id="order-total">0.00</div>
+        </div>
+        <button class="order-btn" id="submit-order" disabled>Place Order</button>
+      </div>
+      <div class="error-msg" id="error-msg"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="confirm-modal">
+    <div class="modal-card">
+      <div class="check-circle">✓</div>
+      <h2>Thank you for ordering!</h2>
+      <p>Your order has been sent to the bar and will be shortly done.</p>
+      <div class="receipt-box" id="receipt-details"></div>
+      <button class="again-btn" id="close-modal">Order More Drinks</button>
+    </div>
+  </div>
+
+  <script>
+    const pathMatch = window.location.pathname.match(/\/table\/([^/]+)/);
+    const params = new URLSearchParams(window.location.search);
+    const tableNumber = pathMatch ? decodeURIComponent(pathMatch[1]) : (params.get("table") || "");
+
+    document.getElementById("table-heading").textContent =
+      tableNumber ? `Table ${tableNumber}` : "No Table";
+
+    const DRINK_EXTRAS = {
+      1: { category: "Coffee", desc: "Rich single-origin shot with golden crema", theme: "espresso" },
+      2: { category: "Coffee", desc: "Velvety steamed milk & smooth espresso", theme: "latte" },
+      3: { category: "Cold", desc: "Chilled citrus tea over crisp ice", theme: "tea" },
+      4: { category: "Coffee", desc: "Equal parts espresso, milk & airy foam", theme: "cappuccino" },
+      5: { category: "Coffee", desc: "Vanilla milk layered with caramel drizzle", theme: "macchiato" },
+      6: { category: "Cold", desc: "Whisked ceremonial green tea & cold milk", theme: "matcha" },
+      7: { category: "Soft", desc: "Ice-cold classic Coca-Cola with fizz", theme: "cola" },
+      8: { category: "Soft", desc: "Chilled sparkling citrus refreshment", theme: "sparkling" }
+    };
+
+    const FALLBACK_MENU = [
+      { id: 1, name: "Espresso", priceMinor: 120 },
+      { id: 2, name: "Caffe Latte", priceMinor: 180 },
+      { id: 3, name: "Iced Lemon Tea", priceMinor: 150 },
+      { id: 4, name: "Cappuccino", priceMinor: 190 },
+      { id: 5, name: "Caramel Macchiato", priceMinor: 220 },
+      { id: 6, name: "Iced Matcha Latte", priceMinor: 230 },
+      { id: 7, name: "Coca-Cola", priceMinor: 140 },
+      { id: 8, name: "Sparkling Orange", priceMinor: 150 }
+    ];
+
+    function getDrinkSvg(theme) {
+      const palettes = {
+        espresso: { bg1: "#3b2316", bg2: "#1c100a", liquid: "#6f3b1e", accent: "#e8a849" },
+        latte: { bg1: "#4a3222", bg2: "#22160f", liquid: "#c69467", accent: "#fff3e2" },
+        tea: { bg1: "#3d2b14", bg2: "#1b1309", liquid: "#e09f3e", accent: "#ffe169" },
+        cappuccino: { bg1: "#462e20", bg2: "#1f140e", liquid: "#b57c52", accent: "#fae6cf" },
+        macchiato: { bg1: "#4d2f18", bg2: "#211309", liquid: "#d48c46", accent: "#ffb703" },
+        matcha: { bg1: "#1f3825", bg2: "#0e1c12", liquid: "#6ab04c", accent: "#badc58" },
+        cola: { bg1: "#3b1215", bg2: "#190709", liquid: "#3a0d12", accent: "#ff4d5a" },
+        sparkling: { bg1: "#422410", bg2: "#1d0f07", liquid: "#f77f00", accent: "#fcbf49" }
+      };
+      const p = palettes[theme] || palettes.espresso;
+
+      if (theme === "cola" || theme === "sparkling") {
+        return `
+          <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="g_${theme}" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="${p.bg1}"/>
+                <stop offset="100%" stop-color="${p.bg2}"/>
+              </linearGradient>
+            </defs>
+            <rect width="80" height="80" rx="14" fill="url(#g_${theme})"/>
+            <rect x="27" y="18" width="26" height="44" rx="7" fill="${p.liquid}" stroke="${p.accent}" stroke-width="2"/>
+            <line x1="28" y1="34" x2="52" y2="34" stroke="${p.accent}" stroke-width="2" opacity="0.8"/>
+            <circle cx="35" cy="26" r="2" fill="${p.accent}" opacity="0.85"/>
+            <circle cx="44" cy="24" r="1.5" fill="${p.accent}" opacity="0.7"/>
+            <circle cx="39" cy="44" r="2" fill="${p.accent}" opacity="0.65"/>
+          </svg>`;
+      }
+
+      return `
+        <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="g_${theme}" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="${p.bg1}"/>
+              <stop offset="100%" stop-color="${p.bg2}"/>
+            </linearGradient>
+          </defs>
+          <rect width="80" height="80" rx="14" fill="url(#g_${theme})"/>
+          <path d="M22 33 H54 V46 C54 54.5 47.5 60 38 60 C28.5 60 22 54.5 22 46 Z" fill="${p.liquid}" stroke="${p.accent}" stroke-width="2"/>
+          <path d="M54 37 H59 C62.5 37 65 39.5 65 42.5 C65 45.5 62.5 48 59 48 H54" fill="none" stroke="${p.accent}" stroke-width="2.2"/>
+          <ellipse cx="38" cy="33" rx="16" ry="4" fill="${p.accent}" opacity="0.9"/>
+          <path d="M32 22 C30 19 34 17 32 14" fill="none" stroke="${p.accent}" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
+          <path d="M43 22 C41 19 45 17 43 14" fill="none" stroke="${p.accent}" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
+        </svg>`;
+    }
+
+    let menu = [];
+    let activeCategory = "All";
+    const cart = {};
+    const formatMoney = (minor) => (minor / 100).toFixed(2);
+
+    function enrichMenu(rawItems) {
+      const list = Array.isArray(rawItems) && rawItems.length ? rawItems : FALLBACK_MENU;
+      const merged = list.map((item, idx) => {
+        const extra = DRINK_EXTRAS[item.id] || {
+          category: "Coffee",
+          desc: "Freshly prepared at the bar",
+          theme: idx % 2 === 0 ? "latte" : "tea"
+        };
+        return {
+          id: item.id,
+          name: item.name,
+          priceMinor: item.priceMinor,
+          category: extra.category,
+          desc: extra.desc,
+          theme: extra.theme
+        };
+      });
+
+      // Ensure Coca-Cola is included even if /api/menu only returns the initial 3 items
+      if (!merged.some((m) => m.name.toLowerCase().includes("cola"))) {
+        merged.push({
+          id: 7,
+          name: "Coca-Cola",
+          priceMinor: 140,
+          category: "Soft",
+          desc: "Ice-cold classic Coca-Cola with fizz",
+          theme: "cola"
+        });
+      }
+      return merged;
+    }
+
+    function renderMenu() {
+      const container = document.getElementById("menu-list");
+      container.innerHTML = "";
+
+      const visibleItems = activeCategory === "All"
+        ? menu
+        : menu.filter((m) => m.category === activeCategory);
+
+      visibleItems.forEach((item) => {
+        const qty = cart[item.id] || 0;
+        const div = document.createElement("div");
+        div.className = `card${qty > 0 ? " has-qty" : ""}`;
+        div.innerHTML = `
+          <div class="drink-art">${getDrinkSvg(item.theme)}</div>
+          <div class="info">
+            <div class="drink-name">${item.name}</div>
+            <div class="drink-desc">${item.desc}</div>
+            <div class="drink-price">${formatMoney(item.priceMinor)}</div>
+          </div>
+          <div class="controls">
+            <button type="button" onclick="changeQty(${item.id}, -1)">−</button>
+            <span class="qty-num">${qty}</span>
+            <button type="button" class="plus" onclick="changeQty(${item.id}, 1)">+</button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+      renderSummary();
+    }
+
+    function changeQty(id, delta) {
+      const next = (cart[id] || 0) + delta;
+      if (next <= 0) delete cart[id];
+      else cart[id] = next;
+      document.getElementById("error-msg").textContent = "";
+      renderMenu();
+    }
+
+    function renderSummary() {
+      const linesEl = document.getElementById("cart-lines");
+      const totalEl = document.getElementById("order-total");
+      const btn = document.getElementById("submit-order");
+      const clearBtn = document.getElementById("clear-cart");
+      let totalMinor = 0;
+      const lines = [];
+
+      for (const [idStr, qty] of Object.entries(cart)) {
+        const item = menu.find((m) => m.id === Number(idStr));
+        if (!item) continue;
+        totalMinor += item.priceMinor * qty;
+        lines.push(`${qty}× ${item.name}`);
+      }
+
+      linesEl.textContent = lines.length ? lines.join(" • ") : "Tap + on a drink to start your order";
+      totalEl.textContent = formatMoney(totalMinor);
+      btn.disabled = lines.length === 0;
+      clearBtn.disabled = lines.length === 0;
+    }
+
+    document.querySelectorAll(".filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeCategory = btn.dataset.cat;
+        renderMenu();
+      });
+    });
+
+    document.getElementById("clear-cart").addEventListener("click", () => {
+      Object.keys(cart).forEach((k) => delete cart[k]);
+      document.getElementById("error-msg").textContent = "";
+      renderMenu();
+    });
+
+    document.getElementById("submit-order").addEventListener("click", async () => {
+      const errEl = document.getElementById("error-msg");
+      const btn = document.getElementById("submit-order");
+      errEl.textContent = "";
+
+      if (!tableNumber) {
+        errEl.textContent = "Please scan a valid table QR code first.";
+        return;
+      }
+
+      const items = Object.entries(cart).map(([id, qty]) => ({ id: Number(id), qty }));
+      if (!items.length) return;
+
+      btn.disabled = true;
+      btn.textContent = "Sending...";
+
+      try {
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tableNumber, items })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = data.error || "Could not send order.";
+          btn.disabled = false;
+          btn.textContent = "Place Order";
+          return;
+        }
+
+        Object.keys(cart).forEach((k) => delete cart[k]);
+        btn.textContent = "Place Order";
+        renderMenu();
+
+        document.getElementById("receipt-details").textContent =
+          `Table ${data.tableNumber} • Order #${data.orderId} • Total: ${formatMoney(data.totalMinor)}`;
+        document.getElementById("confirm-modal").classList.add("open");
+      } catch (e) {
+        errEl.textContent = "Connection error. Please try again.";
+        btn.disabled = false;
+        btn.textContent = "Place Order";
+      }
+    });
+
+    document.getElementById("close-modal").addEventListener("click", () => {
+      document.getElementById("confirm-modal").classList.remove("open");
+    });
+
+    fetch("/api/menu")
+      .then((r) => r.json())
+      .then((data) => {
+        menu = enrichMenu(data);
+        renderMenu();
+      })
+      .catch(() => {
+        menu = enrichMenu(FALLBACK_MENU);
+        renderMenu();
+      });
+  </script>
+</body>
+</html>
