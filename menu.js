@@ -105,4 +105,3 @@ const CAFE_MENU = [
 ];
 
 module.exports = CAFE_MENU;
-```[cite: 1]
